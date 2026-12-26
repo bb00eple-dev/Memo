@@ -73,6 +73,7 @@ textarea.input{display:block;height:auto;min-height:58px;padding:5px 7px;line-he
 .menu button{display:flex;justify-content:space-between;gap:12px;width:100%;padding:6px 8px;border:0;background:none;text-align:left;font-size:12px;white-space:nowrap;cursor:pointer}
 .menu button:hover{background:var(--soft)}
 .menu button.on{background:color-mix(in srgb,var(--accent) 12%,var(--paper));color:var(--accent-ink)}
+.menu button{overflow-wrap:normal}
 .menu button.on::after{content:"✓"}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start}
 .head{display:block;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer}
@@ -357,7 +358,7 @@ function filters(){
   const ks=S.catList.includes(S.cat)?kids(S.cat):[], open=opened()&&anyLock();
   const row=(c,x,v)=>{const lk=S.locks.includes(key(c,x)),off=shut(c,x);return `<div class="bar ${x?'kid':''}"><input class="input" data-cat="${v}" aria-label="${x?'작은':'큰'} 카테고리 이름" value="${esc(x||c)}" ${off?'disabled':''}><button class="text-btn ${lk?'on':''}" data-a="lock" data-v="${v}" aria-pressed="${lk}">${lk?'잠금 해제':'잠금'}</button><button class="text-btn" data-a="cup" data-v="${v}">위로</button><button class="text-btn" data-a="cdel" data-v="${v}">빼기</button></div>${S.lockAt?.v!==v?'':S.lockAt.off?openPw(`data-off="${esc(key(c,x))}"`,'해제'):setPw()}`};
   $('filters').innerHTML=`<div class="cats"><div class="text-tabs">${[...FIX,...S.catList].map(c=>T(c,c,S.cat===c,'cat',shut(c))).join('')}</div><button class="text-btn ${S.cats?'on':''}" data-a="cats" aria-expanded="${S.cats}">관리</button></div>
-  ${ks.length&&!shut(S.cat)?`<div class="subs">${T('','전체',!S.sub,'sub')}${ks.map(x=>T(x,x,S.sub===x,'sub',shut(S.cat,x))).join('')}</div>`:''}
+  ${ks.length?`<div class="subs">${T('','전체',!S.sub,'sub',shut(S.cat))}${ks.map(x=>T(x,x,S.sub===x,'sub',shut(S.cat,x))).join('')}</div>`:''}
   ${S.cats?`<div class="panel"><div class="stack">${S.catList.map((c,i)=>row(c,'',i+'')+kids(c).map((x,j)=>row(c,x,i+'/'+j)).join('')).join('')}<div class="bar" style="margin-top:4px">${dd('into','넣을 곳',['큰 카테고리',...S.catList.map(c=>c+' 안')],S.catList.includes(S.into)?S.into+' 안':'큰 카테고리')}<input class="input" id="newcat" aria-label="새 카테고리" placeholder="새 이름" style="height:24px"><button class="btn" data-a="cadd">만들기</button></div></div></div>`:''}
   ${open?`<div class="bar" style="padding-top:7px"><span class="note" style="flex:1">잠금을 열어 둔 상태예요</span><button class="btn small" data-a="relock">다시 잠그기</button></div>`:''}`;
   $('filters').querySelectorAll('.text-tabs .on').forEach(e=>{const b=e.parentNode;b.scrollLeft=Math.max(0,e.offsetLeft-b.offsetLeft-40)});
@@ -560,7 +561,15 @@ const A={
   auto(v,b){S.auto=b.checked;list();say(S.auto?'링크 미리보기를 켰어요.':'링크 미리보기를 껐어요.')},
   exp(){backup()}, impo(){$('imp').click()}
 };
-function menus(){cmp();if(S.edit)list();tools();setting();if(S.cats&&!S.lockAt)filters()}
+function menus(){cmp();if(S.edit)list();tools();setting();if(S.cats&&!S.lockAt)filters();place()}
+function place(){
+  const m=document.querySelector('.menu');if(!m)return;const z=S.fs/100,b=m.previousElementSibling.getBoundingClientRect(),app=document.querySelector('.app').getBoundingClientRect(),vv=window.visualViewport,vt=vv?vv.offsetTop:0,vb=vt+(vv?vv.height:innerHeight);
+  const top=Math.max(app.top,vt)+6,end=Math.min(document.querySelector('.status').getBoundingClientRect().top,app.bottom,vb)-6,down=end-b.bottom-3,up=b.top-top-3,want=Math.min(320*z,m.scrollHeight*z+2);
+  const flip=down<want&&up>down;m.style.maxHeight=Math.max(96,Math.min(320,(flip?up:down)/z))+'px';
+  if(flip){m.style.top='auto';m.style.bottom='calc(100% + 3px)'}
+  m.style.maxWidth=(app.width/z-24)+'px';let r=m.getBoundingClientRect();
+  if(r.left<app.left+8){m.style.right='auto';m.style.left='0';r=m.getBoundingClientRect();if(r.right>app.right-8)m.style.left=-(r.right-app.right+8)/z+'px'}
+  const on=m.querySelector('.on');if(on)m.scrollTop=on.offsetTop-m.clientHeight/2+on.offsetHeight/2}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
   if(S.menu&&!e.target.closest('.dd')){S.menu=null;menus();if(!b||!b.isConnected)return b&&A[b.dataset.a]?.(b.dataset.v,b)}
@@ -634,19 +643,25 @@ let ready=false,rev=0,timer=0,dbp;
 const db=()=>dbp||=new Promise((ok,no)=>{const q=indexedDB.open('memo-app',1);q.onupgradeneeded=()=>{q.result.createObjectStore('kv');q.result.createObjectStore('photos')};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 const tx=async(st,mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(st,mode),q=f(t.objectStore(st));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||q?.error)})};
 const KEEP=['memos','catList','sort','mode','accent','fs','copy','auto','wall','wallLine','subs','locks','pw','unlAt'];
-const pack=()=>JSON.stringify({...Object.fromEntries(KEEP.map(k=>[k,S[k]])),fresh},(k,v)=>k==='src'?undefined:v);
+let extra={};
+const SAFE=['subs','locks','pw','unlAt'];
+const pack=()=>JSON.stringify({...extra,...Object.fromEntries(KEEP.map(k=>[k,S[k]])),fresh},(k,v)=>k==='src'?undefined:v);
 let last='';
 async function save(){clearTimeout(timer);timer=0;if(!ready)return;const now=pack();if(now===last)return;const old=last;last=now;rev=Date.now();
-  try{await tx('kv','readwrite',o=>o.put({rev,data:now},'state'))}catch(e){last=old;console.error(e);say('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.')}}
+  try{await tx('kv','readwrite',o=>{o.put(JSON.stringify(Object.fromEntries(SAFE.map(k=>[k,S[k]]))),'safe');return o.put({rev,data:now},'state')})}catch(e){last=old;console.error(e);say('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.')}}
 function touch(){if(!timer)timer=setTimeout(save,250)}
 for(const x of['click','input','change','keydown'])document.addEventListener(x,touch);
 async function load(){
   const st=await tx('kv','readonly',o=>o.get('state'));if(!st)return;
   const keys=await tx('photos','readonly',o=>o.getAllKeys()),bl=await tx('photos','readonly',o=>o.getAll());
   const url={};keys.forEach((k,i)=>url[k]=urls[k]||=URL.createObjectURL(bl[i]));
-  const d=JSON.parse(st.data);KEEP.forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});fresh={...blank(),...d.fresh};if(d.fresh&&!d.fresh.bs)fresh.bs=forEdit(d.fresh.b);
+  const d=JSON.parse(st.data);let back=0,lost=d.subs===undefined;
+  if(lost){try{const c=JSON.parse(await tx('kv','readonly',o=>o.get('safe'))||'{}');SAFE.forEach(k=>{if(c[k]!==undefined)d[k]=c[k]});back=Object.values(c.subs||{}).flat().length}catch(e){console.error(e)}}
+  extra=Object.fromEntries(Object.entries(d).filter(([k])=>!KEEP.includes(k)&&k!=='fresh'));KEEP.forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});fresh={...blank(),...d.fresh};if(d.fresh&&!d.fresh.bs)fresh.bs=forEdit(d.fresh.b);
   for(const m of[...S.memos,fresh]){m.photos.forEach(p=>p.src=url[p.id]);m.links.forEach(l=>{l.src=l.pid?url[l.pid]:l.img;if(l.st==='load')l.st='no'})}
+  for(const m of S.memos)if(m.sub&&S.catList.includes(m.cat)&&!kids(m.cat).includes(m.sub)){S.subs={...S.subs,[m.cat]:[...kids(m.cat),m.sub]};back++}
   wasOpen=opened();rev=st.rev;last=pack();
+  if(back){last='';setTimeout(save,300);say('사라졌던 소카테고리 '+back+'개를 되살렸어요.')}
   const used=new Set([...S.memos,fresh].flatMap(m=>[...m.photos.map(p=>p.id),...m.links.map(l=>l.pid)]));
   return keys.filter(k=>!used.has(k));
 }
