@@ -182,6 +182,29 @@ textarea.lm{min-height:44px}
 .mask{-webkit-text-security:disc;text-security:disc}
 .dd>button{max-width:132px}
 .dd>button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sets{border:1px solid var(--line);border-radius:var(--radius);background:var(--field)}
+.srow{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;border:0;border-top:1px solid var(--line);background:none;font-size:12px;text-align:left}
+button.srow,label.srow{cursor:pointer}
+.sets>.srow:first-child{border-top:0}
+.srow>span:first-child{flex:1;min-width:0}
+.srow .val{font-size:11px;color:var(--muted)}
+.srow.open{font-weight:600;color:var(--accent-ink)}
+.srow.open .val{display:none}
+.chev{flex:none;width:5px;height:5px;margin-right:2px;border-right:1.4px solid var(--muted);border-bottom:1.4px solid var(--muted);transform:translateY(-1px) rotate(45deg);transition:transform .15s}
+.open .chev{transform:translateY(1px) rotate(-135deg);border-color:var(--accent-ink)}
+.sbody{padding:2px 10px 12px}
+.dots{display:flex;gap:4px}
+.dots i{width:12px;height:12px;border:1px solid var(--line);border-radius:3px}
+.cap{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--muted)}
+.cap b{font-weight:600;color:var(--ink)}
+.gauge{height:6px;margin-top:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.gauge i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.cfold{margin:12px -10px -12px}
+.cl b{display:block;font-size:12px;line-height:1.5}
+.cl span{font-size:10.5px;color:var(--muted)}
+.ver{display:flex;align-items:center;gap:10px;min-height:30px;font-size:11.5px}
+.ver span:nth-child(2){flex:1;font-size:10.5px;color:var(--muted)}
+.bare{border:0}
 .swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .sw{width:20px;height:20px;padding:0;border:1px solid var(--line);border-radius:var(--radius-sm);cursor:pointer}
 .sw.on{outline:2px solid var(--accent);outline-offset:1px}
@@ -206,7 +229,7 @@ input[type=range]::-moz-range-track{height:2px;background:var(--line)}
 </head>
 <body>
 <main class="app">
-  <header class="app-head"><span class="brand">MEMO</span><button class="text-btn" data-a="set" id="setbtn" aria-expanded="false">설정</button></header>
+  <header class="app-head"><span class="brand">MEMO</span><span class="bar" style="gap:14px"><button class="text-btn" data-a="cloud" id="cloudbtn" aria-expanded="false">보관</button><button class="text-btn" data-a="set" id="setbtn" aria-expanded="false">설정</button></span></header>
   <div id="setting" hidden style="padding:0 10px 10px"></div>
   <nav class="tabs" id="tabs"></nav>
   <section class="main" id="main"></section>
@@ -245,7 +268,7 @@ const from=l=>l.post?l.post.site+(l.post.id?' · @'+l.post.id:''):host(l.u);
 const key=(c,x)=>x?c+'\n'+x:c, kids=c=>Object.hasOwn(S.subs,c)?S.subs[c]:[], cl=m=>m.cat?m.cat+(m.sub?' › '+m.sub:''):'분류 없음', pair=o=>({cat:o.cat||'',sub:o.sub||''});
 const opened=()=>!!S.pw&&!!S.unlAt&&S.unlAt<=Date.now()+6e4&&new Date(S.unlAt).toDateString()===new Date().toDateString();
 const closed=()=>!!S.pw&&!opened(), anyLock=()=>S.locks.length>0||S.memos.some(m=>m.lk);
-const shut=(c,x)=>closed()&&!!c&&(S.locks.includes(c)||(!!x&&S.locks.includes(key(c,x)))), hid=m=>!!m.lk&&closed(), locked=m=>hid(m)||shut(m.cat,m.sub);
+const shut=(c,x)=>closed()&&!!c&&(S.locks.includes(c)||(!!x&&S.locks.includes(key(c,x)))), hid=m=>!!m.enc||(!!m.lk&&closed()), locked=m=>hid(m)||shut(m.cat,m.sub);
 const choices=()=>S.catList.flatMap(c=>[{cat:c,sub:''},...kids(c).map(x=>({cat:c,sub:x}))]);
 const home=()=>S.view==='memo'||S.view==='box', live=()=>S.memos.filter(m=>!m.del&&!(home()?shut(m.cat,m.sub):locked(m))&&!!m.box===(S.view==='box'));
 const findLink=id=>S.memos.flatMap(m=>m.links).find(l=>l.id===id);
@@ -371,22 +394,28 @@ function main(fade){
 }
 const cmp=()=>{if(S.view==='memo')$('cmp').innerHTML=compose(fresh,'new')};
 const redraw=k=>{k==='edit'?list():cmp()};
+const V={open:null,cloud:false,more:false,list:null};
+function cloudBody(){
+  if(!C)return `<span class="label" style="margin:0 0 6px">드롭박스</span><div class="bar"><input class="input" id="ck" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="드롭박스 앱 키" placeholder="드롭박스 앱 키"><button class="btn primary" style="height:26px" data-a="clink">연결</button></div><div class="bar" style="margin-top:9px"><span class="cl" style="flex:1;min-width:0"><span>이 앱의 주소</span><b style="font-weight:400;word-break:break-all">${esc(appUrl())}</b></span><button class="text-btn key" data-a="caddr">주소 복사</button></div>`;
+  const left=C.total?Math.max(0,Math.min(100,Math.round(100*(1-C.used/C.total)))):null, day=t=>new Date(t).toDateString()===new Date().toDateString()?'오늘 '+when(t):`${new Date(t).getMonth()+1}월 ${new Date(t).getDate()}일 ${new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}`;
+  const note=C.err&&!busy6?ERR[C.err]:C.held?`잠근 글 ${C.held}개는 비밀번호로 한 번 열면 보관돼요.`:'';
+  return `<div class="cap"><span>드롭박스</span><b>${left===null?'확인 중':'남은 용량 '+left+'%'}</b></div><div class="gauge" role="meter" aria-label="드롭박스 남은 용량" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${left??0}"><i style="width:${left??0}%"></i></div>${note?`<p class="note" style="margin-top:8px">${esc(note)}</p>`:''}
+  <div class="cfold"><button class="srow ${V.more?'open':''}" data-a="cmore" aria-expanded="${V.more}"><span>보관 관리</span><i class="chev"></i></button>${V.more?`<div class="sbody"><div class="ver"><span>${C.at?day(C.at):'아직 없어요'}</span><span>마지막 보관</span><button class="text-btn" data-a="cnow">지금 보관</button></div>${V.list===null?'<div class="ver"><span class="note">예전 것을 불러오는 중이에요.</span></div>':V.list.map(n=>`<div class="ver"><span>${day(stampOf(n))}</span><span></span><button class="text-btn" data-a="cback" data-v="${esc(n)}">되돌리기</button></div>`).join('')}<div class="ver"><span></span><span></span><button class="text-btn" data-a="coff">연결 끊기</button></div></div>`:''}</div>`}
 function setting(){
-  $('setting').hidden=!S.set;$('setbtn').setAttribute('aria-expanded',S.set);$('setbtn').classList.toggle('on',S.set);
-  if(!S.set)return;
+  $('setting').hidden=!S.set&&!V.cloud;$('setbtn').setAttribute('aria-expanded',S.set);$('setbtn').classList.toggle('on',S.set);head();
+  if($('setting').hidden)return;
+  if(V.cloud){$('setting').innerHTML=`<div class="sets"><div class="sbody" style="padding:10px 10px 12px">${cloudBody()}</div></div>`;return}
+  if(V.open==='pw'&&S.lockAt?.v!=='set')V.open=null;
   const gone=S.memos.filter(m=>m.del&&!locked(m));
-  $('setting').innerHTML=`<div class="panel"><span class="label">포인트 색</span><div class="bar"><input type="color" id="col" aria-label="팔레트" value="${S.accent}"><input class="input" id="hex" aria-label="헥스코드" maxlength="7" style="width:90px" value="${S.accent}"></div><div class="swatches">${['#af5862','#5c6f91','#5f7d6a','#8a6a4f','#7c6391','#3c3638','#f2d45c'].map(c=>`<button class="sw ${c===S.accent?'on':''}" data-a="sw" data-v="${c}" aria-label="${c}" style="background:${c}"></button>`).join('')}</div>
+  const fold=(k,name,val,body)=>{const o=V.open===k;return `<button class="srow ${o?'open':''}" data-a="sopen" data-v="${k}" aria-expanded="${o}"><span>${name}</span><span class="val">${val}</span><i class="chev"></i></button>${o?`<div class="sbody">${body()}</div>`:''}`};
+  $('setting').innerHTML=`<div class="sets">${fold('look','색',`<span class="dots"><i style="background:${S.accent}"></i><i style="background:${S.wall}"></i></span>`,()=>`<span class="label" style="margin-top:0">포인트 색</span><div class="bar"><input type="color" id="col" aria-label="팔레트" value="${S.accent}"><input class="input" id="hex" aria-label="헥스코드" maxlength="7" style="width:90px" value="${S.accent}"></div><div class="swatches">${['#af5862','#5c6f91','#5f7d6a','#8a6a4f','#7c6391','#3c3638','#f2d45c'].map(c=>`<button class="sw ${c===S.accent?'on':''}" data-a="sw" data-v="${c}" aria-label="${c}" style="background:${c}"></button>`).join('')}</div>
   <span class="label">배경 색</span><div class="bar">${[['wall','바탕'],['wallLine','줄무늬']].map(([k,n])=>`<span class="bar" style="flex:1;gap:4px"><span class="note" style="flex:none">${n}</span><input type="color" data-wall="${k}" style="width:32px" aria-label="${n} 팔레트" value="${S[k]}"><input class="input" data-wall="${k}" maxlength="7" aria-label="${n} 헥스코드" value="${S[k]}"></span>`).join('')}</div>
-  <div class="swatches">${[['#fff6f7','#f4e1e9'],['#f3f8fc','#dbe7f1'],['#f4f9f3','#dde9da'],['#fdf9ec','#f0e6ca'],['#f8f5fc','#e5ddef'],['#f7f6f5','#e4e1df']].map(([a,l])=>`<button class="wsw ${a===S.wall&&l===S.wallLine?'on':''}" data-a="wsw" data-v="${a},${l}" aria-label="바탕 ${a}, 줄무늬 ${l}" style="background:repeating-linear-gradient(90deg,${l} 0 2px,${a} 2px 8px)"></button>`).join('')}</div>
-  <label class="label" for="fs">글자 크기 <span id="fsv">${S.fs}%</span></label><div class="bar"><input type="range" id="fs" min="85" max="130" step="5" value="${S.fs}"></div>
-  <div class="bar gap"><span style="font-size:12px;flex:1">'이름 복사'를 누르면</span>${dd('copy','복사 방식',['이름만','이름+주소'],S.copy)}</div>
-  <div class="bar gap"><span style="font-size:12px;flex:1">백업</span><button class="btn small" data-a="exp">내보내기</button><button class="btn small" data-a="impo">가져오기</button></div>
-  <p class="note">메모와 사진은 이 기기 안에만 저장돼요. 가끔 내보내 두면 안전해요.${anyLock()?' 백업 파일에는 잠근 메모도 그대로 들어가니 파일을 잘 보관해 주세요.':''}</p>
-  <label class="bar gap" style="font-size:12px;cursor:pointer"><span style="flex:1">링크 미리보기 자동으로 불러오기</span><input type="checkbox" class="check" style="margin:0" data-a="auto" ${S.auto?'checked':''}></label>
-  <p class="note">켜 두면 넣은 링크 주소가 해당 SNS나 페이지를 대신 읽어 주는 외부 서비스로 전달돼요.</p>
-  ${S.pw?`<div class="bar gap"><span style="font-size:12px;flex:1">잠금 비밀번호</span><button class="text-btn ${S.lockAt?.v==='set'?'on':''}" data-a="pwedit" aria-expanded="${S.lockAt?.v==='set'}">바꾸기</button></div>${S.lockAt?.v==='set'?setPw(anyLock(),'바꾸기'):''}`:''}
-  <div class="bar gap"><span style="font-size:12px;flex:1">휴지통 ${gone.length}개</span><button class="text-btn ${S.trash?'on':''}" data-a="trash" aria-expanded="${S.trash}">${S.trash?'접기':'펼치기'}</button></div>
-  ${S.trash?`<div class="stack gap">${gone.map(m=>`<div class="bar"><span class="ltxt"><b>${esc(m.t||txt(m.b)||'제목 없음')}</b></span><button class="text-btn" data-a="back" data-v="${m.id}">되돌리기</button><button class="text-btn" data-a="kill" data-v="${m.id}">완전히 지우기</button></div>`).join('')||'<span class="note">지운 메모가 여기 모여요.</span>'}</div>`:''}</div>`;
+  <div class="swatches">${[['#fff6f7','#f4e1e9'],['#f3f8fc','#dbe7f1'],['#f4f9f3','#dde9da'],['#fdf9ec','#f0e6ca'],['#f8f5fc','#e5ddef'],['#f7f6f5','#e4e1df']].map(([a,l])=>`<button class="wsw ${a===S.wall&&l===S.wallLine?'on':''}" data-a="wsw" data-v="${a},${l}" aria-label="바탕 ${a}, 줄무늬 ${l}" style="background:repeating-linear-gradient(90deg,${l} 0 2px,${a} 2px 8px)"></button>`).join('')}</div>`)}${fold('size','글자 크기',S.fs+'%',()=>`<label class="label" style="margin-top:0" for="fs">글자 크기 <span id="fsv">${S.fs}%</span></label><div class="bar"><input type="range" id="fs" min="85" max="130" step="5" value="${S.fs}"></div>`)}
+  <div class="srow"><span>파일로 백업</span><button class="btn small" data-a="exp">내보내기</button><button class="btn small" data-a="impo">가져오기</button></div>
+  <label class="srow"><span>링크 미리보기</span><input type="checkbox" class="check" style="margin:0" data-a="auto" ${S.auto?'checked':''}></label>
+  <div class="srow"><span>이름 복사 방식</span>${dd('copy','복사 방식',['이름만','이름+주소'],S.copy)}</div>
+  ${S.pw?fold('pw','잠금 비밀번호','바꾸기',()=>setPw(anyLock(),'바꾸기').replace('class="panel"','class="panel bare" style="margin:0;padding:0;background:none"')):''}
+  ${fold('trash','휴지통',gone.length+'개',()=>gone.length?`<div class="stack">${gone.map(m=>`<div class="bar"><span class="ltxt"><b>${esc(m.t||txt(m.b)||'제목 없음')}</b></span><button class="text-btn" data-a="back" data-v="${m.id}">되돌리기</button><button class="text-btn" data-a="kill" data-v="${m.id}">완전히 지우기</button></div>`).join('')}</div>`:'<span class="note">비어 있어요. 지운 메모가 여기 모여요.</span>')}</div>`;
 }
 const all=()=>{tabs();main();setting()};
 
@@ -426,7 +455,7 @@ const setPw=(old,n='잠그기')=>`<div class="panel" data-pw="set"><div class="s
 const askPw=()=>`<div class="card" data-pw="open" style="padding:10px"><p style="font-size:12px;font-weight:600">잠긴 카테고리예요</p><div class="bar" style="margin-top:6px">${pwIn('pwo','비밀번호')}${see}<button class="btn primary" data-a="pwopen">열기</button></div></div>`;
 const focusPw=()=>document.querySelector('.panel[data-pw] input')?.focus();
 const hexed=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join('');
-async function rightPw(raw){const t=raw.normalize('NFC');for(const p of new Set([t,t.trim()]))if(p&&await hashPw(p,S.pw.salt)===S.pw.hash)return true;return false}
+async function rightPw(raw){const t=raw.normalize('NFC');for(const p of new Set([t,t.trim()]))if(p&&await hashPw(p,S.pw.salt)===S.pw.hash)return p;return ''}
 function putLock(at){if(at.m){const m=S.memos.find(m=>m.id===at.m);if(m)m.lk=true}else if(at.k&&!S.locks.includes(at.k))S.locks.push(at.k)}
 function doLock(at,name){
   if(S.pw){putLock(at);S.unlAt=0;gone1();save();return say('잠갔어요: '+name+'. 쓰던 비밀번호로 열 수 있어요.')}
@@ -441,7 +470,15 @@ function addLink(k){
 function addTodo(k){const d=D(k);if(!d.td.trim())return say('할 일을 적어 주세요.');d.todos.push(T(d.td.trim(),false));d.td='';redraw(k);document.querySelector(`[data-c=${k}] [data-f=td]`)?.focus()}
 const A={
   view(v){S.view=v;S.menu=S.open=S.edit=draft=null;S.link=S.linkEdit=S.photo=null;if(v==='photo'&&S.sort==='이름 순')S.sort='최근 순';tabs();main(true)},
-  set(){S.set=!S.set;setting()},
+  set(){S.set=!S.set;V.cloud=false;setting()},
+  cloud(){V.cloud=!V.cloud;S.set=false;setting();if(V.cloud&&!C)say('앱 키만 넣어요. 앱 시크릿은 넣지 않아요.')},
+  sopen(v){V.open=V.open===v?null:v;S.lockAt=V.open==='pw'?{v:'set'}:null;setting();if(V.open==='pw')focusPw()},
+  async clink(){const k=$('ck').value.trim();if(!/^[a-z0-9]{10,30}$/i.test(k))return say('앱 키를 다시 확인해 주세요. 영어와 숫자로 된 짧은 글자예요.');if(!/^http/.test(location.protocol)||!crypto.subtle)return say('https로 시작하는 주소에서 열어야 연결할 수 있어요.');say('드롭박스로 가는 중이에요.');try{await connect(k)}catch(e){console.error(e);say('연결을 시작하지 못했어요. 앱을 새로 열고 다시 해 주세요.')}},
+  caddr(v,b){copy(appUrl(),b,'주소를 복사했어요. 드롭박스에 적은 것과 똑같아야 해요.')},
+  cnow(){if(busy6)return say('지금 보관하는 중이에요.');say('드롭박스에 보관하는 중이에요.');sync(true)},
+  async cmore(){V.more=!V.more;setting();if(!V.more)return;V.list=null;try{const l=await listDir('/history');V.list=l.map(e=>e.name).filter(stampOf).sort().reverse().slice(0,10)}catch(e){V.list=[];say(ERR.net)}setting()},
+  async cback(v,b){if(!twice(b))return say('그때 상태로 바뀌어요. 지금 상태도 한 벌 남겨 둬요.');if(closed()&&anyLock())return say('잠긴 글이 있어요. 비밀번호로 연 뒤에 되돌려 주세요.');say('되돌리는 중이에요.');try{await goBack(v)}catch(e){console.error(e);say('되돌리지 못했어요. 지금 메모는 그대로예요.')}},
+  async coff(v,b){if(!twice(b))return say('메모는 이 기기와 드롭박스에 남고, 자동 보관만 멈춰요.');if(busy6)return say('보관이 끝난 뒤에 다시 눌러 주세요.');dbx('api','auth/token/revoke').catch(()=>{});C=null;V.more=false;await kvPut('cloud',null);setting();say('연결을 끊었어요.')},
   menu(v){S.menu=S.menu===v?null:v;menus()},
   pick(v,b){const k=b.dataset.k;S.menu=null;if(k==='sort')S.sort=v;else if(k==='copy')S.copy=v;else if(k==='into')S.into=v==='큰 카테고리'?'':v.slice(0,-2);else Object.assign(D(k.slice(4)),pair(choices().find(o=>cl(o)===v)||{}));menus();if(k==='into')filters();if(k==='sort')list()},
   cat(v){S.cat=v;S.sub='';if(S.catList.includes(v))Object.assign(fresh,{cat:v,sub:''});filters();list();cmp()},
@@ -470,18 +507,17 @@ const A={
     if(!twice(b))return say('해제하면 앞으로 비밀번호 없이 보여요. 잠깐 연 것만 닫으려면 다시 잠그기를 눌러 주세요.');
     m.lk=false;filters();list();save();say('이 글의 잠금을 해제했어요.')},
   mopen(v){S.lockAt=S.lockAt?.v==='o:'+v?null:{v:'o:'+v};list();focusPw()},
-  pwedit(){S.lockAt=S.lockAt?.v==='set'?null:{v:'set'};filters();list();setting();focusPw()},
   async pwset(v,b){
     const at=S.lockAt;if(!at)return;const old=$('pw0'),a=$('pw1').value.normalize('NFC').trim(),z=$('pw2').value.normalize('NFC').trim();
     if(!a)return say('비밀번호를 적어 주세요.');if(a!==z)return say('두 칸이 서로 달라요. 다시 적어 주세요.');
     try{
-      if(at.v==='set'&&anyLock()&&!(old&&await rightPw(old.value)))return say('지금 비밀번호가 달라요. 다시 적어 주세요.');
+      if(at.v==='set'&&anyLock()){const p=old&&await rightPw(old.value);if(!p)return say('지금 비밀번호가 달라요. 다시 적어 주세요.');await useKey(p)}
       const salt=hexed(crypto.getRandomValues(new Uint8Array(16))),hash=await hashPw(a,salt);if(S.lockAt!==at)return;
-      S.pw={salt,hash};putLock(at);S.unlAt=0;gone1();await save();say(at.v==='set'?'비밀번호를 바꿨어요. 잠금은 새 비밀번호로 열려요.':'잠갔어요. 비밀번호를 잊으면 열 수 없으니 꼭 기억해 주세요.')
+      S.pw={salt,hash};await useKey(a);putLock(at);S.unlAt=0;gone1();await save();say(at.v==='set'?'비밀번호를 바꿨어요. 잠금은 새 비밀번호로 열려요.':'잠갔어요. 비밀번호를 잊으면 열 수 없으니 꼭 기억해 주세요.')
     }catch(e){console.error(e);say('잠그지 못했어요. https로 시작하는 주소로 열었는지 확인해 주세요.')}},
   async pwopen(v,b){
     const box=b.closest('[data-pw]'),e=box.querySelector('input'),{off,m}=box.dataset;if(!e.value.trim()||!S.pw)return say('비밀번호를 적어 주세요.');
-    try{if(!await rightPw(e.value)){e.value='';e.focus();return say('비밀번호가 달라요. 다시 적어 주세요.')}}catch(x){console.error(x);return say('비밀번호를 확인하지 못했어요. https로 시작하는 주소로 열었는지 확인해 주세요.')}
+    try{const p=await rightPw(e.value);if(p)await useKey(p);else{e.value='';e.focus();return say('비밀번호가 달라요. 다시 적어 주세요.')}}catch(x){console.error(x);return say('비밀번호를 확인하지 못했어요. https로 시작하는 주소로 열었는지 확인해 주세요.')}
     S.lockAt=null;
     if(off){S.locks=S.locks.filter(k=>k!==off);filters();list();setting();save();return say('잠금을 해제했어요: '+off.split('\n').pop())}
     S.unlAt=Date.now();wasOpen=true;if(m)S.open=m;filters();list();setting();save();say('잠금을 열었어요. 날짜가 바뀌면 다시 잠겨요.')},
@@ -513,7 +549,6 @@ const A={
   del(v){S.memos.find(m=>m.id===v).del=true;S.open=null;filters();list();setting();say('휴지통으로 옮겼어요. 설정에서 되돌릴 수 있어요.')},
   back(v){S.memos.find(m=>m.id===v).del=false;filters();list();setting();say('메모를 되돌렸어요.')},
   kill(v,b){if(!twice(b))return;S.memos=S.memos.filter(m=>m.id!==v);setting();say('완전히 지웠어요.')},
-  trash(){S.trash=!S.trash;setting()},
   panel(v,b){const d=D(b.dataset.k);d.panel=d.panel===v?null:v;redraw(b.dataset.k);if(d.panel)document.querySelector(`[data-c=${b.dataset.k}] .panel input`)?.focus()},
   addphoto(v,b){pickFor={k:b.dataset.k};$('file').click()},
   addlink(v,b){addLink(b.dataset.k)}, addtodo(v,b){addTodo(b.dataset.k)},
@@ -558,7 +593,7 @@ const A={
   shut(){if($('full').firstChild)history.back()},
   goto(v){S.q='';S.cat='전체';S.sub='';A.view('memo');S.open=v;list();document.querySelector('.grid>.open')?.scrollIntoView({block:'center'})},
   sw(v){setAccent(v);setting()},
-  auto(v,b){S.auto=b.checked;list();say(S.auto?'링크 미리보기를 켰어요.':'링크 미리보기를 껐어요.')},
+  auto(v,b){S.auto=b.checked;list();say(S.auto?'링크 미리보기를 켰어요. 링크 주소가 미리보기 서비스로 전달돼요.':'링크 미리보기를 껐어요.')},
   exp(){backup()}, impo(){$('imp').click()}
 };
 function menus(){cmp();if(S.edit)list();tools();setting();if(S.cats&&!S.lockAt)filters();place()}
@@ -642,12 +677,12 @@ async function shrink(f){
 let ready=false,rev=0,timer=0,dbp;
 const db=()=>dbp||=new Promise((ok,no)=>{const q=indexedDB.open('memo-app',1);q.onupgradeneeded=()=>{q.result.createObjectStore('kv');q.result.createObjectStore('photos')};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 const tx=async(st,mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(st,mode),q=f(t.objectStore(st));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||q?.error)})};
-const KEEP=['memos','catList','sort','mode','accent','fs','copy','auto','wall','wallLine','subs','locks','pw','unlAt'];
+const KEEP=['memos','catList','sort','mode','accent','fs','copy','auto','wall','wallLine','subs','locks','pw','unlAt','tomb','smod'];
 let extra={};
 const SAFE=['subs','locks','pw','unlAt'];
 const pack=()=>JSON.stringify({...extra,...Object.fromEntries(KEEP.map(k=>[k,S[k]])),fresh},(k,v)=>k==='src'?undefined:v);
 let last='';
-async function save(){clearTimeout(timer);timer=0;if(!ready)return;const now=pack();if(now===last)return;const old=last;last=now;rev=Date.now();
+async function save(){clearTimeout(timer);timer=0;if(!ready)return;const had=S.memos.map(m=>m.mod).join()+S.smod;stamp();if(C&&had!==S.memos.map(m=>m.mod).join()+S.smod)poke();const now=pack();if(now===last)return;const old=last;last=now;rev=Date.now();
   try{await tx('kv','readwrite',o=>{o.put(JSON.stringify(Object.fromEntries(SAFE.map(k=>[k,S[k]]))),'safe');return o.put({rev,data:now},'state')})}catch(e){last=old;console.error(e);say('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.')}}
 function touch(){if(!timer)timer=setTimeout(save,250)}
 for(const x of['click','input','change','keydown'])document.addEventListener(x,touch);
@@ -660,7 +695,7 @@ async function load(){
   extra=Object.fromEntries(Object.entries(d).filter(([k])=>!KEEP.includes(k)&&k!=='fresh'));KEEP.forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});fresh={...blank(),...d.fresh};if(d.fresh&&!d.fresh.bs)fresh.bs=forEdit(d.fresh.b);
   for(const m of[...S.memos,fresh]){m.photos.forEach(p=>p.src=url[p.id]);m.links.forEach(l=>{l.src=l.pid?url[l.pid]:l.img;if(l.st==='load')l.st='no'})}
   for(const m of S.memos)if(m.sub&&S.catList.includes(m.cat)&&!kids(m.cat).includes(m.sub)){S.subs={...S.subs,[m.cat]:[...kids(m.cat),m.sub]};back++}
-  wasOpen=opened();rev=st.rev;last=pack();
+  rebase();wasOpen=opened();rev=st.rev;last=pack();
   if(back){last='';setTimeout(save,300);say('사라졌던 소카테고리 '+back+'개를 되살렸어요.')}
   const used=new Set([...S.memos,fresh].flatMap(m=>[...m.photos.map(p=>p.id),...m.links.map(l=>l.pid)]));
   return keys.filter(k=>!used.has(k));
@@ -694,7 +729,7 @@ async function backup(){
     let first=true;for(let i=0;i<keys.length;i++)if(used.has(keys[i])){parts.push((first?'':',')+JSON.stringify(keys[i])+':'+JSON.stringify(await toData(bl[i])));first=false}
     parts.push('}}');const n=new Date(),a=document.createElement('a'),u=URL.createObjectURL(new Blob(parts,{type:'application/json'}));
     a.href=u;a.download=`memo-backup-${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);
-    say('백업 파일을 만들었어요. 메모 '+S.memos.length+'개가 들어 있어요.');
+    say('백업 파일을 만들었어요. 메모 '+S.memos.length+'개가 들어 있어요.'+(anyLock()?' 잠근 글도 그대로 들어가니 잘 보관해 주세요.':''));
   }catch(e){console.error(e);say('백업 파일을 만들지 못했어요. 앱을 새로 열고 다시 해 주세요.')}
 }
 const str=(v,n=1e5)=>typeof v==='string'?v.slice(0,n):'', arr=v=>Array.isArray(v)?v:[], okId=v=>/^[\w-]{1,60}$/.test(v)?v:uid();
@@ -795,10 +830,226 @@ async function pull(l){
   if(!S.edit&&!S.linkEdit&&!document.activeElement?.closest('#list'))list();touch();
 }
 
+// ===== 드롭박스 보관 =====
+// 기기에는 늘 원본이 있고, 드롭박스에는 한 벌을 더 둔다. 글마다 고친 시각을 비교해 나중 것을 남긴다.
+let C=null,K6=null,busy6=false,again=false,syncT=0;
+const SET6=['catList','subs','locks','pw','accent','wall','wallLine','copy'];
+const base=new Map();let setBase='';
+const plainJson=m=>JSON.stringify(m,(k,v)=>k==='src'||k==='mod'||k==='st'||k==='tr'||k==='mo'?undefined:v);
+const setJson=()=>JSON.stringify(SET6.map(k=>S[k]));
+function rebase(){base.clear();for(const m of S.memos){m.mod||=m.at||1;base.set(m.id,plainJson(m))}setBase=setJson()}
+function stamp(){
+  const n=Date.now(),now=new Set();S.tomb||={};
+  for(const m of S.memos){now.add(m.id);const j=plainJson(m);if(base.get(m.id)!==j){m.mod=Math.max(n,(m.mod||0)+1);base.set(m.id,j);delete S.tomb[m.id]}}
+  for(const id of [...base.keys()])if(!now.has(id)){S.tomb[id]=n;base.delete(id)}
+  const j=setJson();if(j!==setBase){S.smod=Math.max(n,(S.smod||0)+1);setBase=j}
+}
+const kvGet=k=>tx('kv','readonly',o=>o.get(k)),kvPut=(k,v)=>tx('kv','readwrite',o=>v==null?o.delete(k):o.put(v,k));
+const appUrl=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const url64=u=>b64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+class Box extends Error{constructor(status,tag,wait){super(status+' '+tag);this.status=status;this.tag=tag;this.wait=wait}}
+
+// 잠근 글: 비밀번호에서 만든 열쇠로 암호화
+async function makeKey(p,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('memo-enc:'+salt),iterations:210000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function useKey(p){if(!S.pw)return;if(K6?.salt!==S.pw.salt){K6={salt:S.pw.salt,key:await makeKey(p,S.pw.salt)};await kvPut('key',K6)}await openStubs()}
+const keyOk=()=>!!K6&&!!S.pw&&K6.salt===S.pw.salt;
+async function seal(u){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},K6.key,u)),o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o}
+const unseal=async u=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},K6.key,u.subarray(12)));
+const needSeal=m=>!!S.pw&&(!!m.lk||S.locks.includes(m.cat)||(!!m.sub&&S.locks.includes(m.cat+'\n'+m.sub)));
+const ALL=new Proxy({},{get:()=>1}),INNER=['t','b','todos','links','photos','top','pr'];
+const picIds=m=>m.enc?arr(m.ph):[...m.photos.map(p=>p.id),...m.links.map(l=>l.pid).filter(Boolean)];
+const stubOf=m=>({id:okId(m.id),t:str(m.t),b:'',cat:str(m.cat,60),sub:str(m.sub,60),pin:!!m.pin,fav:!!m.fav,box:!!m.box,del:!!m.del,lk:!!m.lk,at:Number(m.at)||1,mod:Number(m.mod)||1,photos:[],links:[],todos:[],top:[],enc:str(m.enc,2e7),salt:str(m.salt,64),ph:arr(m.ph).filter(x=>/^[\w-]{1,60}$/.test(x))});
+async function fromCloud(m){
+  if(!m||typeof m!=='object')return null;
+  if(!m.enc)return{...clean(m,ALL),mod:Number(m.mod)||Number(m.at)||1};
+  const s=stubOf(m);if(!K6||K6.salt!==s.salt)return s;
+  try{const x=JSON.parse(new TextDecoder().decode(await unseal(unb64(s.enc))));return{...clean({...s,...x},ALL),mod:s.mod}}catch(e){console.error(e);return s}
+}
+async function toCloud(m){
+  if(m.enc)return stubOf(m);
+  const o=JSON.parse(JSON.stringify(m,(k,v)=>k==='src'||k==='mo'||k==='tr'?undefined:v));if(!needSeal(m))return o;
+  if(!keyOk())return null;
+  const x=Object.fromEntries(INNER.map(k=>[k,o[k]])),keep={...o};INNER.forEach(k=>delete keep[k]);if(m.lk&&!S.locks.includes(m.cat)&&!S.locks.includes(m.cat+'\n'+m.sub))keep.t=m.t;
+  return{...keep,enc:b64(await seal(new TextEncoder().encode(JSON.stringify(x)))),salt:S.pw.salt,ph:picIds(m)}
+}
+async function openStubs(){let n=0;for(const m of S.memos.filter(m=>m.enc&&K6&&m.salt===K6.salt)){const f=await fromCloud(m);if(!f.enc){const i=S.memos.findIndex(x=>x.id===m.id);if(i>=0){f.photos.forEach(p=>p.src=urls[p.id]);f.links.forEach(l=>l.src=l.pid?urls[l.pid]:l.img);S.memos[i]=f;base.set(f.id,plainJson(f));n++}}}if(n){last='';poke(500)}return n}
+
+// 드롭박스 부르기
+const argH=o=>JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>'\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4));
+const form=o=>({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(o)});
+async function token(force){
+  if(!force&&C.access&&C.exp>Date.now()+6e4)return C.access;
+  const r=await fetch('https://api.dropboxapi.com/oauth2/token',form({grant_type:'refresh_token',refresh_token:C.refresh,client_id:C.key}));
+  if(r.status===400||r.status===401)throw new Box(401,'auth');if(!r.ok)throw new Box(r.status,'token');
+  const j=await r.json();C.access=j.access_token;C.exp=Date.now()+j.expires_in*1e3;await kvPut('cloud',C);return C.access
+}
+async function dbx(kind,path,arg,body,retry){
+  const t=await token(),up=kind==='up',down=kind==='down',h={Authorization:'Bearer '+t};let b;
+  if(up||down){h['Dropbox-API-Arg']=argH(arg);if(up){h['Content-Type']='application/octet-stream';b=body}}
+  else if(arg!==undefined){h['Content-Type']='application/json';b=JSON.stringify(arg)}
+  const r=await fetch('https://'+(up||down?'content':'api')+'.dropboxapi.com/2/'+path,{method:'POST',headers:h,body:b});
+  if(r.ok)return down?new Uint8Array(await r.arrayBuffer()):r.json();
+  if(r.status===401&&!retry){await token(true);return dbx(kind,path,arg,body,true)}
+  const tx6=await r.text();let tag=tx6;try{tag=JSON.parse(tx6).error_summary||tx6}catch{}
+  throw new Box(r.status,String(tag),+r.headers.get('Retry-After')||0)
+}
+const none=e=>{if(e.status===409&&/not_found/.test(e.tag))return null;throw e};
+const revOf=()=>dbx('api','files/get_metadata',{path:'/state.json'}).then(j=>j.rev).catch(none);
+const readJson=async p=>{const j=JSON.parse(new TextDecoder().decode(await dbx('down','files/download',{path:p})));if(j?.app!=='memo'||!Array.isArray(j.memos))throw new Box(0,'format');return j};
+async function listDir(p){let j=await dbx('api','files/list_folder',{path:p,limit:1000}).catch(none);if(!j)return[];const o=[...j.entries];while(j.has_more){j=await dbx('api','files/list_folder/continue',{cursor:j.cursor});o.push(...j.entries)}return o.filter(e=>e['.tag']==='file')}
+const drop=p=>dbx('api','files/delete_v2',{path:p}).catch(none);
+const sniff=u=>u[0]===0xff&&u[1]===0xd8?'image/jpeg':u[0]===0x89&&u[1]===0x50?'image/png':u[0]===0x47&&u[1]===0x49?'image/gif':u[8]===0x57&&u[9]===0x45?'image/webp':/^\s*<(\?xml|svg|!)/i.test(new TextDecoder().decode(u.subarray(0,60)))?'image/svg+xml':'image/jpeg';
+const busyUi=()=>S.edit||S.linkEdit||S.lockAt||S.menu||document.activeElement?.closest?.('#list textarea,#list input[type=text],#filters input,[data-cp]');
+
+// 합치기
+async function merge(doc){
+  const got=[];for(const m of doc.memos){const f=await fromCloud(m);if(f)got.push(f)}
+  stamp();S.tomb||={};const rt=doc.tomb&&typeof doc.tomb==='object'?doc.tomb:{},first=!C.met;let ch=false;
+  const ds=doc.set&&typeof doc.set==='object'?doc.set:{};
+  if((doc.smod||0)>(S.smod||0)||first){
+    const had={cat:S.catList,subs:S.subs,locks:S.locks,pw:S.pw},okC=v=>/^#[0-9a-f]{6}$/i.test(v);
+    if(Array.isArray(ds.catList))S.catList=[...new Set(ds.catList.map(c=>str(c,60).trim()).filter(c=>c&&!FIX.includes(c)))];
+    if(ds.subs&&typeof ds.subs==='object')S.subs=Object.fromEntries(Object.entries(ds.subs).map(([k,v])=>[k,arr(v).map(x=>str(x,60)).filter(Boolean)]));
+    S.locks=arr(ds.locks).filter(k=>typeof k==='string');
+    const p=ds.pw,good=p&&/^[0-9a-f]{32}$/.test(p.salt)&&/^[0-9a-f]{64}$/.test(p.hash);if(good){if(S.pw?.salt!==p.salt)S.unlAt=0;S.pw={salt:p.salt,hash:p.hash}}
+    for(const k of['accent','wall','wallLine'])if(okC(ds[k]))S[k]=ds[k];if(['이름만','이름+주소'].includes(ds.copy))S.copy=ds.copy;
+    if(first){for(const c of had.cat)if(!S.catList.includes(c)&&S.memos.some(m=>m.cat===c))S.catList.push(c);S.locks=[...new Set([...S.locks,...had.locks])]}
+    S.smod=Number(doc.smod)||1;ch=true;
+  }
+  const at=new Map(S.memos.map((m,i)=>[m.id,i])),out=new Set();
+  for(const f of got){
+    if((S.tomb[f.id]||0)>=f.mod)continue;const i=at.get(f.id);
+    if(i===undefined){S.memos.push(f);ch=true}
+    else{const m=S.memos[i];if(f.mod>(m.mod||0)||(m.enc&&!f.enc&&f.mod===m.mod)){S.memos[i]=f;ch=true}}
+  }
+  for(const[id,t]of Object.entries(rt)){const m=S.memos.find(m=>m.id===id);if(m&&t>=(m.mod||0)){out.add(id);ch=true}if(!m||out.has(id))S.tomb[id]=Math.max(S.tomb[id]||0,Number(t)||0)}
+  if(out.size)S.memos=S.memos.filter(m=>!out.has(m.id));
+  for(const m of S.memos){
+    if(m.cat&&!S.catList.includes(m.cat)&&!FIX.includes(m.cat)){S.catList.push(m.cat);ch=true}
+    if(m.sub&&S.catList.includes(m.cat)&&!kids(m.cat).includes(m.sub)){S.subs={...S.subs,[m.cat]:[...kids(m.cat),m.sub]};ch=true}
+    m.photos.forEach(p=>p.src=urls[p.id]);m.links.forEach(l=>l.src=l.pid?urls[l.pid]:l.img)
+  }
+  for(const[id,t]of Object.entries(S.tomb))if(Date.now()-t>180*864e5)delete S.tomb[id];
+  C.met=true;
+  for(const m of S.memos)base.set(m.id,plainJson(m));for(const id of out)base.delete(id);setBase=setJson();
+  if(ch){last='';await save();show6()}
+  return ch
+}
+function show6(){look();if(S.cat!=='전체'&&S.cat!=='즐겨찾기'&&!S.catList.includes(S.cat)){S.cat='전체';S.sub=''}if(!S.catList.includes(fresh.cat)){fresh.cat=S.catList[0]||'';fresh.sub=''}if(!document.activeElement?.closest?.('#cmp'))cmp();filters();if(!busyUi())list();if(!document.activeElement?.closest?.('#setting'))setting()}
+async function build(old){
+  const was=new Map((old?.memos||[]).map(m=>[m.id,m])),memos=[];let held6=0;
+  for(const m of S.memos){let o=await toCloud(m);if(!o){held6++;o=was.get(m.id);if(o&&!o.enc)o=null}if(o)memos.push(o)}
+  C.held=held6;const set=Object.fromEntries(SET6.map(k=>[k,S[k]])),d={app:'memo',v:1,at:Date.now(),smod:S.smod||0,set,tomb:S.tomb||{},memos};
+  d.sig=JSON.stringify([d.smod,Object.keys(d.tomb).sort(),memos.map(m=>m.id+':'+m.mod+':'+(m.enc?m.salt:'')).sort()]);return d
+}
+
+// 사진
+async function sendPics(){
+  if(!C.pics||Date.now()-(C.picsAt||0)>864e5){const was=C.pics||{};C.pics={};for(const e of await listDir('/photos'))C.pics[e.name]=was[e.name]||1;C.picsAt=Date.now()}
+  for(const m of S.memos){if(m.enc)continue;const s=needSeal(m);if(s&&!keyOk())continue;
+    for(const id of picIds(m)){const n=s?id+'.x':id,o=s?id:id+'.x';
+      if(!C.pics[n]||(s&&C.pics[n]!==K6.salt)){const b=await tx('photos','readonly',q=>q.get(id));if(!b)continue;let u=new Uint8Array(await b.arrayBuffer());if(s)u=await seal(u);await dbx('up','files/upload',{path:'/photos/'+n,mode:'overwrite',mute:true},u);C.pics[n]=s?K6.salt:1;await kvPut('cloud',C)}
+      if(C.pics[o]){await drop('/photos/'+o);delete C.pics[o]}}}
+}
+async function takePics(){
+  let n=0;const have=new Set(await tx('photos','readonly',o=>o.getAllKeys()));
+  for(const m of S.memos.filter(m=>!m.enc))for(const id of picIds(m)){if(have.has(id))continue;
+    try{let u=C.pics?.[id]||!keyOk()?await dbx('down','files/download',{path:'/photos/'+id}).catch(none):null;if(!u&&keyOk()){u=await dbx('down','files/download',{path:'/photos/'+id+'.x'}).catch(none);if(u)u=await unseal(u)}
+      if(!u)continue;const b=new Blob([u],{type:sniff(u)});await tx('photos','readwrite',o=>o.put(b,id));urls[id]=URL.createObjectURL(b);have.add(id);n++;
+      for(const x of S.memos){x.photos.forEach(p=>{if(p.id===id)p.src=urls[id]});x.links.forEach(l=>{if(l.pid===id)l.src=urls[id]})}
+    }catch(e){if(e.status)throw e;console.error(e)}}
+  if(n&&!busyUi())list();
+}
+const two=n=>String(n).padStart(2,'0'),dayName=t=>{const d=new Date(t);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`};
+const copyNow=t=>dbx('api','files/copy_v2',{from_path:'/state.json',to_path:'/history/'+dayName(t)+'.json',autorename:false}).catch(e=>{if(e.status===409)return null;throw e});
+async function tidy(){
+  const old=Date.now()-30*864e5;for(const e of await listDir('/history')){const t=stampOf(e.name);if(t&&t<old)await drop('/history/'+e.name)}
+  C.gone||={};const used=new Set(S.memos.flatMap(picIds));
+  for(const n of Object.keys(C.pics||{})){const id=n.replace(/\.x$/,'');if(used.has(id))delete C.gone[n];else if(!C.gone[n])C.gone[n]=Date.now();else if(C.gone[n]<old){await drop('/photos/'+n);delete C.pics[n];delete C.gone[n]}}
+}
+const stampOf=n=>{const m=n.match(/^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)?\.json$/);return m?+new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):0};
+
+// 한 번 맞추기
+async function pass(){
+  for(let turn=0;turn<4;turn++){
+    await save();stamp();let r=await revOf(),doc=null;
+    if(!r&&C.rev)C.pics=null;
+    if(r&&(r!==C.rev||!C.sig)){doc=await readJson('/state.json');if(busyUi())throw new Box(0,'later');await merge(doc);C.rev=r;C.sig=doc.sig||'?';C.doc=null}
+    const d=await build(doc||(r&&C.held?await readJson('/state.json'):null));
+    if(!r||d.sig!==C.sig){
+      await sendPics();
+      if(r&&C.day!==new Date().toDateString()){await copyNow(C.docAt||Date.now());C.day=new Date().toDateString();await tidy()}
+      try{const j=await dbx('up','files/upload',{path:'/state.json',mode:r?{'.tag':'update',update:r}:'add',mute:true},new TextEncoder().encode(JSON.stringify(d)));C.rev=j.rev;C.sig=d.sig;C.docAt=d.at;C.met=true}
+      catch(e){if(e.status===409&&/conflict/.test(e.tag))continue;throw e}
+    }else if(doc)C.docAt=doc.at;
+    await takePics();
+    const u=await dbx('api','users/get_space_usage');C.used=u.used;C.total=u.allocation?.allocated||0;C.at=Date.now();C.err='';await kvPut('cloud',C);await save();return
+  }
+  throw new Box(0,'later')
+}
+async function sync(say6){
+  if(!C||!ready)return false;if(busy6){again=true;return false}
+  if(navigator.onLine===false){C.err='net';head();if(say6)say('인터넷이 없어요. 연결되면 자동으로 보관돼요.');return false}
+  if(busyUi()&&!say6){poke(15e3);return false}
+  busy6=true;head();let ok=false,hold=0;
+  const run=async()=>{const f=await kvGet('cloud');if(!f){C=null;return}C={...f,err:C.err};await pass();ok=true};
+  try{if(navigator.locks)await navigator.locks.request('memo-sync',run);else await run()}
+  catch(e){
+    if(e.tag==='later')hold=15e3;
+    else{console.error(e);if(C){C.err=e.tag==='auth'?'auth':/insufficient_space/.test(e.tag||'')?'full':/scope|permission/.test(e.tag||'')?'scope':e.tag==='format'?'format':'net';if(C.err==='net')hold=Math.max(6e4,(e.wait||0)*1e3);await kvPut('cloud',C).catch(()=>{})}}
+  }
+  busy6=false;head();if(V.cloud&&!document.activeElement?.closest?.('#setting'))setting();
+  if(say6)say(ok?'드롭박스에 보관했어요.':ERR[C?.err]||'다른 곳을 고치는 중이라 잠시 뒤에 보관할게요.');
+  if(again){again=false;poke(1500)}else if(hold)poke(hold);
+  return ok
+}
+function poke(ms=3000){if(!C)return;clearTimeout(syncT);syncT=setTimeout(()=>sync(),ms)}
+const ERR={net:'드롭박스에 닿지 않아요. 잠시 뒤에 자동으로 다시 해 볼게요.',auth:'드롭박스 연결이 끊겼어요. 연결 끊기를 누른 뒤 다시 연결해 주세요.',full:'드롭박스가 꽉 찼어요. 드롭박스에서 자리를 비우면 다시 보관돼요.',scope:'드롭박스 권한이 빠져 있어요. 권한 네 개를 켜고 제출한 뒤 다시 연결해 주세요.',format:'드롭박스의 보관 파일을 읽지 못했어요. 메모는 이 기기에 그대로 있어요.'};
+function head(){const b=$('cloudbtn');b.textContent=!C?'보관':busy6?'보관 중':C.err?'보관 안 됨':'보관됨';b.classList.toggle('on',!!V.cloud);b.setAttribute('aria-expanded',!!V.cloud)}
+
+// 연결
+async function connect(k){
+  const v=url64(crypto.getRandomValues(new Uint8Array(48))),st=url64(crypto.getRandomValues(new Uint8Array(16))),ch=url64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+  await save();await kvPut('auth',{key:k,v,st,uri:appUrl(),at:Date.now()});
+  location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:k,response_type:'code',code_challenge:ch,code_challenge_method:'S256',token_access_type:'offline',redirect_uri:appUrl(),state:st})
+}
+async function landed(){
+  const q=new URLSearchParams(location.search),code=q.get('code'),bad=q.get('error');if(!q.get('state')||(!code&&!bad))return;
+  history.replaceState(null,'',location.pathname);const a=await kvGet('auth');await kvPut('auth',null);
+  if(bad)return say('드롭박스 연결을 그만뒀어요.');
+  if(!a||a.st!==q.get('state')||Date.now()-a.at>36e5)return say('연결을 확인하지 못했어요. 보관에서 다시 연결해 주세요.');
+  try{
+    const r=await fetch('https://api.dropboxapi.com/oauth2/token',form({grant_type:'authorization_code',code,code_verifier:a.v,client_id:a.key,redirect_uri:a.uri}));if(!r.ok)throw Error(await r.text());
+    const j=await r.json();if(!j.refresh_token)throw Error('refresh');
+    C={key:a.key,refresh:j.refresh_token,access:j.access_token,exp:Date.now()+j.expires_in*1e3};await kvPut('cloud',C);V.cloud=true;S.set=false;setting();say('드롭박스에 연결했어요. 처음 보관하는 중이에요.');
+    if(await sync())say('드롭박스에 연결했어요. 이제 저장할 때마다 보관돼요.');else say(ERR[C?.err]||ERR.net)
+  }catch(e){console.error(e);say('드롭박스에 연결하지 못했어요. 앱 키를 확인하고 다시 해 주세요.')}
+}
+
+// 되돌리기: 지금 상태를 먼저 남기고, 그때 없던 글은 휴지통으로
+async function goBack(name){
+  if(!await sync())return say(ERR[C?.err]||'보관이 끝난 뒤에 다시 눌러 주세요.');
+  const doc=await readJson('/history/'+name);let kept=null;for(let i=0;i<4&&!kept;i++)kept=await copyNow(Date.now()+i*1000);if(!kept)return say('지금 상태를 남겨 두지 못해서 되돌리지 않았어요. 잠시 뒤에 다시 눌러 주세요.');
+  const got=[];let skip=0;for(const m of doc.memos){const f=await fromCloud(m);if(f?.enc&&f.salt!==S.pw?.salt){skip++;got.push({id:f.id,skip:1})}else if(f)got.push(f)}
+  stamp();const ids=new Map(got.map(m=>[m.id,m]));let gone=0;
+  S.memos=S.memos.map(m=>{const f=ids.get(m.id);if(f&&!f.skip){f.photos.forEach(p=>p.src=urls[p.id]);f.links.forEach(l=>l.src=l.pid?urls[l.pid]:l.img);return f}if(!f&&!m.del){gone++;return{...m,del:true}}return m});
+  const now=new Set(S.memos.map(m=>m.id));for(const f of got)if(!f.skip&&!now.has(f.id)){S.memos.push(f);delete S.tomb[f.id]}
+  const n=Date.now();for(const f of S.memos)if(ids.has(f.id)&&!ids.get(f.id).skip){f.mod=n;base.set(f.id,plainJson(f))}
+  const ds=doc.set||{};for(const c of arr(ds.catList))if(typeof c==='string'&&c&&!FIX.includes(c)&&!S.catList.includes(c))S.catList.push(c);
+  for(const[c,v]of Object.entries(ds.subs||{}))for(const x of arr(v))if(S.catList.includes(c)&&!kids(c).includes(x))S.subs={...S.subs,[c]:[...kids(c),x]};
+  last='';await save();S.open=S.link=S.photo=null;show6();setting();poke(300);
+  say('되돌렸어요.'+(gone?' 그 뒤에 쓴 글 '+gone+'개는 휴지통에 있어요.':'')+(skip?' 비밀번호를 바꾸기 전의 잠긴 글 '+skip+'개는 그대로 뒀어요.':''))
+}
+document.addEventListener('visibilitychange',async()=>{if(document.hidden||!ready)return;if(!C){C=await kvGet('cloud')||null;if(C){K6=await kvGet('key')||K6;setting()}}poke(800)});
+addEventListener('online',()=>poke(1500));setInterval(()=>{if(!document.hidden)poke(0)},12e4);
+
 (async()=>{
-  try{const junk=await load();ready=true;for(const k of junk||[])await tx('photos','readwrite',o=>o.delete(k));navigator.storage?.persist?.().catch(()=>{})}
+  try{const junk=await load();rebase();C=await kvGet('cloud')||null;K6=await kvGet('key')||null;ready=true;for(const k of junk||[])await tx('photos','readwrite',o=>o.delete(k));navigator.storage?.persist?.().catch(()=>{})}
   catch(e){console.error(e);say('이 화면에서는 저장이 안 돼요. 시크릿 창이 아닌 일반 창으로 열어 주세요.')}
   look();all();if(!$('status').textContent)say(S.memos.length?'메모 '+live().length+'개가 있어요.':'첫 메모를 적어 보세요.');
+  if(ready){await landed().catch(e=>console.error(e));poke(1200)}
   setTimeout(()=>{if(ready)sweep()},1200);
   if('serviceWorker'in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
