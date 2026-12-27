@@ -284,7 +284,7 @@ function embed(u){
   if(w==='페이스북')return 'https://www.facebook.com/plugins/post.php?show_text=true&width=350&href='+encodeURIComponent(u);
   return '';
 }
-function postHtml(l,img){const p=l.post,f=p.fr&&!l.src&&S.auto?embed(l.u):'';const a=`<a href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">`;return `<div class="post">${a}<div class="phead">${p.name?`<b>${esc(p.name)}</b>`:''}${p.id?`<span>@${esc(p.id)}</span>`:''}<span>${esc(p.site)}</span></div>${f?`</a><iframe class="frame" src="${esc(f)}" loading="lazy" title="${esc(p.site)} 게시글" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe>${a}`:p.text||!(l.src||l.c)?`<p class="${p.text?'':'wait'}">${esc(p.text||(l.st==='load'?'미리보기를 불러오는 중이에요.':'미리보기를 못 불러왔어요. 고치기에서 직접 넣을 수 있어요.'))}</p>`:'<p></p>'}${!f&&img&&l.src?`<div class="pimg">${pic(l)}</div>`:''}</a></div>`}
+function postHtml(l,img){const p=l.post,f=p.fr&&p.site!=='X'&&!l.src&&S.auto?embed(l.u):'';const a=`<a href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">`;return `<div class="post">${a}<div class="phead">${p.name?`<b>${esc(p.name)}</b>`:''}${p.id?`<span>@${esc(p.id)}</span>`:''}<span>${esc(p.site)}</span></div>${f?`</a><iframe class="frame" src="${esc(f)}" loading="lazy" title="${esc(p.site)} 게시글" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen"></iframe>${a}`:p.text||!(l.src||l.c)?`<p class="${p.text?'':'wait'}">${esc(p.text||(l.st==='load'||p.fr&&S.auto&&!l.tr?'미리보기를 불러오는 중이에요.':'미리보기를 못 불러왔어요. 고치기에서 직접 넣을 수 있어요.'))}</p>`:'<p></p>'}${!f&&img&&l.src?`<div class="pimg">${pic(l)}</div>`:''}</a></div>`}
 function linkHtml(l,m){
   const open=S.link===l.id, ed=S.linkEdit===l.id, cv=S.view==='link'&&S.mode==='커버', show=l.post&&(home()||open), words=cv&&l.post?.text&&!l.src&&!l.c;
   return `<div class="link ${open?'open':''}"><div class="lrow"><a class="lpick" href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${show&&!cv?'':`<span class="cover ${words?'words':''}" ${l.src?'':bg(l)}>${l.src?pic(l):l.c?'':words?`<i>${esc(l.post.text)}</i>`:esc(l.post?l.post.site:host(l.u).split('.')[0])}</span>`}<span class="ltxt"><b>${esc(l.n)}</b>${show&&!cv?'':`<span>${esc(from(l))}${m?' · '+esc(cl(m)):''}</span>`}</span></a><span class="lside"><button class="btn small" data-a="copyname" data-v="${l.id}">이름 복사</button><span><a class="text-btn key" href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">열기</a><button class="text-btn" data-a="link" data-v="${l.id}" aria-expanded="${open}">${open?'접기':'펼치기'}</button></span></span></div>
@@ -738,7 +738,7 @@ function clean(m,has){
   const g=m.pr,pr=g&&typeof g==='object'&&+g.r?{k:RS.some(x=>x[0]===g.k)?g.k:'기본',r:Math.min(5,Math.max(.2,+g.r)),w:+g.w||3,h:+g.h||2}:null;
   return{pr,id:okId(m.id),t:str(m.t),b:str(m.b),cat:str(m.cat,60),sub:m.cat?str(m.sub,60):'',pin:!!m.pin,fav:!!m.fav,box:!!m.box,del:!!m.del,lk:!!m.lk,at:Number(m.at)||Date.now(),photos,top:arr(m.top).filter(t=>photos.some(p=>p.id===t)).slice(0,2),
     todos:arr(m.todos).map(t=>({id:okId(t?.id),t:str(t?.t),d:!!t?.d})),
-    links:arr(m.links).filter(l=>l&&fix(str(l.u))).map(l=>{const o={id:okId(l.id),n:str(l.n)||host(fix(l.u)),m:str(l.m),u:fix(l.u),st:l.st==='ok'?'ok':'no',auto:!!l.auto};if(l.post)o.post={site:str(l.post.site,30),name:str(l.post.name,200),id:str(l.post.id,100),text:str(l.post.text),fr:!!l.post.fr};if(has[l.pid])o.pid=l.pid;else if(/^https:\/\//.test(l.img))o.img=l.img;return o})};
+    links:arr(m.links).filter(l=>l&&fix(str(l.u))).map(l=>{const o={id:okId(l.id),n:str(l.n)||host(fix(l.u)),m:str(l.m),u:fix(l.u),st:l.st==='ok'?'ok':'no',auto:!!l.auto};if(l.post)o.post={site:str(l.post.site,30),name:str(l.post.name,200),id:str(l.post.id,100),text:str(l.post.text),fr:!!l.post.fr,...(l.post.np?{np:true}:{})};if(has[l.pid])o.pid=l.pid;else if(/^https:\/\//.test(l.img))o.img=l.img;return o})};
 }
 $('imp').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;say('백업 파일을 읽는 중이에요.');
@@ -781,6 +781,11 @@ async function page(u){
   for(let i=0;i<WAYS.length;i++){const w=i<2?(from+i)%2:i;try{const d=await WAYS[w](u);if(d?.img)return d;if(d&&!best)best=d;if(best&&i>=2)break}catch{}}
   return best}
 const micro=async u=>{const j=await get('https://api.microlink.io/?url='+encodeURIComponent(u)),d=j.data||{};return{title:str(d.title,200),text:str(d.description,1000),name:str(d.author||d.publisher,100),img:https(d.image?.url)||''}};
+// 트위터 글의 글과 사진. 글에 딸린 사진이 먼저이고, 없으면 인용한 글의 사진을 쓴다.
+const snap=m=>https(m?.photos?.[0]?.url)||https(m?.videos?.[0]?.thumbnail_url);
+async function tweet(id){
+  const q='https://api.fxtwitter.com/2/status/'+id,s=(await get(q).catch(()=>raw('https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(q)).then(JSON.parse)))?.status;if(!s)return null;
+  return{name:str(s.author?.name,100),id:str(s.author?.screen_name,100),text:str(s.text,3000),img:snap(s.media)||snap(s.quote?.media)}}
 async function preview(u){
   const w=sns(u),x=new URL(u);let m;
   if(w==='유튜브'){
@@ -798,11 +803,15 @@ async function preview(u){
   }
   if(w==='X'&&/\/status\/\d+/.test(x.pathname)){
     const q='https://publish.x.com/oembed?omit_script=1&dnt=true&lang=ko&url='+encodeURIComponent(u.replace('//twitter.com','//x.com')),d=await get(q).catch(()=>boxed(q)).catch(()=>null);
-    if(!d?.html)return{fr:true};
-    const doc=new DOMParser().parseFromString(str(d.html),'text/html'),p=doc.querySelector('p');p?.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
-    let t=(p?.textContent||'').trim();const has=/pic\.(twitter|x)\.com\//.test(t);t=t.replace(/\s*pic\.(twitter|x)\.com\/\w+/g,'').trim();
-    const out={name:str(d.author_name,100),id:str(d.author_url).split('/').pop(),text:t};
-    if(has||!t){const i=(await micro(u).catch(()=>null))?.img;if(i&&!/profile_images|abs\.twimg/.test(i))out.img=i;else out.fr=true}
+    const doc=new DOMParser().parseFromString(str(d?.html),'text/html'),p=doc.querySelector('p');p?.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+    const bare=s=>s.replace(/\s*(https?:\/\/)?pic\.(twitter|x)\.com\/\w+/g,'').trim();
+    let t=(p?.textContent||'').trim();const has=/pic\.(twitter|x)\.com\//.test(t);t=bare(t);
+    const out={name:str(d?.author_name,100),id:str(d?.author_url).split('/').pop(),text:t};
+    if(has||!t){
+      const f=await tweet(x.pathname.match(/\/status\/(\d+)/)[1]).catch(()=>null);
+      if(f){out.name||=f.name;out.id||=f.id;out.text||=bare(f.text);out.img=f.img}
+      if(!out.img&&(has||!f)){const i=(await micro(u).catch(()=>null))?.img;if(i&&!/profile_images|abs\.twimg/.test(i))out.img=i;else out.np=true}
+    }
     return out;
   }
   if(w&&embed(u)&&w!=='X')return{fr:true};
@@ -810,7 +819,7 @@ async function preview(u){
 }
 let busy=0;const wait=[];
 const line=f=>new Promise((ok,no)=>{const go=()=>{busy++;f().then(ok,no).finally(()=>{busy--;wait.shift()?.()})};busy<2?go():wait.push(go)});
-const weak=l=>S.auto&&!l.pid&&!l.src&&!(l.post&&(l.post.fr||l.post.text))&&(l.tr||0)<8;
+const weak=l=>S.auto&&!l.pid&&!l.src&&(l.post?.site==='X'&&!!(l.post.fr||l.post.np)||!(l.post&&(l.post.fr||l.post.text)))&&(l.tr||0)<8;
 function sweep(){if(!S.auto||navigator.onLine===false)return;S.memos.filter(m=>!m.del).flatMap(m=>m.links).filter(l=>weak(l)&&l.st!=='load').slice(0,40).forEach(l=>pull(l))}
 addEventListener('online',()=>setTimeout(sweep,1500));setInterval(()=>{if(!document.hidden&&ready)sweep()},9e4);
 async function pull(l){
@@ -821,7 +830,7 @@ async function pull(l){
   const same=[...S.memos,fresh,draft].filter(Boolean).flatMap(m=>m.links).filter(o=>o.id===id&&o.u===u);if(!same.includes(l)&&l.u===u)same.push(l);
   for(const o of same){
     const was=plain(o);o.st=d?'ok':'no';o.tr=d?.img||d?.fr?0:(o.tr||0)+1;if(!d)continue;
-    if(o.post){if(d.name)o.post.name=d.name;if(d.id)o.post.id=d.id;if(!o.post.text)o.post.text=d.text||'';o.post.fr=!!d.fr}
+    if(o.post){if(d.name)o.post.name=d.name;if(d.id)o.post.id=d.id;if(!o.post.text)o.post.text=d.text||'';o.post.fr=!!d.fr;if(d.np)o.post.np=true;else delete o.post.np}
     if(d.img&&!o.pid){o.img=d.img;o.src=d.img}
     const title=d.title||(o.post&&(d.name||d.id)?(d.name||d.id)+'의 게시글':'');
     if(title&&(!o.n||o.n===was)){o.n=title;o.auto=false}
